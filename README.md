@@ -83,12 +83,31 @@ python screen_recorder.py
 ```
 screen_recorder.py   # 主程序：GUI + 录制引擎 + 多源音频 + 两步合成
 start.bat            # Windows 双击启动（自动装依赖 + 音频库）
+build_exe.bat        # 本地一键打包 exe（PyInstaller）
+.github/workflows/   # GitHub Actions：自动构建 Windows exe 发布
 requirements.txt     # Python 依赖
 LICENSE              # MIT 许可
 vendor/              # 本地安装的 pyaudiowpatch（首次运行自动获得，不入库）
 outputs/             # 默认输出目录（入库时忽略）
 config.json          # 运行参数持久化（入库时忽略）
 ```
+
+## 打包成 exe（两种途径）
+
+### 1）本地一键打包
+已装 Python 时，直接双击 `build_exe.bat`（或命令行运行）：
+- 自动装 `pyinstaller` 与可选的 `pyaudiowpatch`；
+- 把内置 ffmpeg 与音频库一起打进单文件 exe；
+- 产物在 `dist\screen_recorder\screen_recorder.exe`（绿色单文件，可拷到其它 Windows 机器直接运行）。
+
+> 单文件 exe 首次运行会解压到临时目录，启动比源码慢几秒属正常；运行后会在 exe 所在目录生成 `outputs/`。
+
+### 2）GitHub Actions 自动构建（无需本地装 Python）
+仓库内置 `.github/workflows/build-windows.yml`，在 **Windows** 上自动：装依赖 → PyInstaller 打单文件 exe → 打成 zip 作为 Release 附件（推 `v*` tag 触发，也可在 Actions 里手动跑 `main`）。
+
+- **下载预构建 exe**：到 [Releases](../../releases) 下载 `screen_recorder-windows-amd64.zip`，解压即用；
+- **手动触发**：进仓库 → `Actions` → `build-windows` → 选 `main` → `Run workflow`，跑完到 `Artifacts` 下载；
+- **SmartScreen**：GitHub 上的 exe 未经代码签名，首次运行可能被拦，点"仍要运行"即可。
 
 ## 许可
 

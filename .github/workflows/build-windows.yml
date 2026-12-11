@@ -1,0 +1,77 @@
+name: build-windows
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "可选：版本号（留空则用 latest）"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    name: 构建 Windows exe
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # 音频库装进本地 vendor（与 build_exe.bat 一致，供 --add-data 打包）
+          python -m pip install --target vendor pyaudiowpatch
+        shell: bash
+
+      - name: 运行打包脚本
+        run: cmd /c build_exe.bat
+        env:
+          CI: "true"
+
+      - name: 打包为 zip
+        run: |
+          $ErrorActionPreference = "Stop"
+          # 版本号：手动触发用输入 tag；推 tag 时用 tag；否则 latest
+          if ("${{ inputs.tag }}" -ne "") { $ver = "${{ inputs.tag }}" }
+          elseif ("${{ github.ref_name }}" -match "^v") { $ver = "${{ github.ref_name }}" }
+          else { $ver = "latest" }
+
+          $src = "dist\screen_recorder\screen_recorder.exe"
+          if (-not (Test-Path $src)) { $src = "dist\screen_recorder.exe" }
+          if (-not (Test-Path $src)) { throw "未找到 exe，请检查 build_exe.bat 是否成功" }
+
+          # 组织发布目录：exe + 说明
+          $pkg = "pkg"
+          New-Item -ItemType Directory -Path $pkg -Force | Out-Null
+          Copy-Item "dist\screen_recorder\screen_recorder.exe" "$pkg\screen_recorder.exe" -Force
+          Copy-Item "README.md" "$pkg\README.txt" -Force
+
+          $zip = "screen_recorder-windows-amd64-$ver.zip"
+          Compress-Archive -Path "$pkg\*" -DestinationPath $zip
+          Write-Host "已生成 $zip"
+
+        shell: pwsh
+
+      - name: 上传 Artifact（非 tag 运行也能下载）
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen_recorder-windows
+          path: 'screen_recorder-windows-amd64-*.zip'
+          if-no-files-found: error
+
+      - name: 发布 Release（打 tag 时）
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: 'screen_recorder-windows-amd64-*.zip'
+          draft: false
+          generate_release_notes: true
