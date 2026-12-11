@@ -36,11 +36,12 @@ import mss
 # 定位内置 FFmpeg（优先使用 imageio-ffmpeg 自带的可执行文件，保证 H.264 可用）
 # ---------------------------------------------------------------------------
 FFMPEG = "ffmpeg"
+# 优先用 imageio-ffmpeg 自带的可执行文件（保证 H.264 可用）
 try:
     import imageio_ffmpeg
     FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 except Exception:
-    pass
+    FFMPEG = "ffmpeg"
 
 # 可选依赖
 HAS_CV2 = True
@@ -57,9 +58,27 @@ except Exception:
 # ---------------------------------------------------------------------------
 # 常量与默认配置
 # ---------------------------------------------------------------------------
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+# 支持 PyInstaller 打包：
+#   - sys._MEIPASS：PyInstaller 解包目录（内置 ffmpeg / vendor 随包时在此）
+#   - sys.executable：exe 所在目录（运行期输出 outputs、config.json 放这里）
+#   - 否则回退到脚本所在目录（源码运行）
+if getattr(sys, "frozen", False):
+    _bundle_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
+    BUNDLE_DIR = _bundle_dir
+else:
+    APP_DIR = os.path.dirname(os.path.abspath(__file__))
+    BUNDLE_DIR = APP_DIR
 OUTPUTS_DIR = os.path.join(APP_DIR, "outputs")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+
+# 若随包带了 ffmpeg 二进制（--add-data 到 binaries/），优先用它
+_ffmpeg_bundled = os.path.join(BUNDLE_DIR, "binaries")
+if os.path.isdir(_ffmpeg_bundled):
+    for _f in os.listdir(_ffmpeg_bundled):
+        if _f.lower().startswith("ffmpeg") and _f.lower().endswith(".exe"):
+            FFMPEG = os.path.join(_ffmpeg_bundled, _f)
+            break
 
 # 画质选项（CRF：数值越小画质越高、文件越大）
 QUALITY_MAP = {
@@ -107,6 +126,17 @@ def _load_audio_lib():
     except Exception:
         pass
     # 2) 本地 vendor/ 目录（由 start.bat 安装；随仓库克隆后首次运行可自动获得）
+    #    打包时也可能在解包目录 BUNDLE_DIR/vendor 里
+    for _vendor_base in (BUNDLE_DIR, APP_DIR):
+        try:
+            vendor = os.path.join(_vendor_base, "vendor")
+            if os.path.isdir(vendor) and vendor not in sys.path:
+                sys.path.insert(0, vendor)
+            import pyaudiowpatch as _pa
+            AUDIO_LIB = _pa
+            return AUDIO_LIB
+        except Exception:
+            continue
     try:
         vendor = os.path.join(APP_DIR, "vendor")
         if os.path.isdir(vendor) and vendor not in sys.path:
