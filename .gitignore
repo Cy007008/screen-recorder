@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 本地运行产物（录制的视频、临时 PCM、调试文件）
+outputs/
+*.mp4
+*.pcm
+*.pcm.*
+*.log
+config.json
+
+# 虚拟环境 / IDE
+.venv/
+venv/
+.env/
+.vscode/
+.idea/
+.DS_Store
+
+# 本地安装到 vendor/ 的 pyaudiowpatch（二进制 .pyd，体积较大）
+# 仓库不提交 vendor/ 的二进制，首次运行 start.bat 会自动安装
+vendor/

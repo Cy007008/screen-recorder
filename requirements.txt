@@ -1,0 +1,9 @@
+mss
+numpy
+opencv-python
+imageio-ffmpeg
+keyboard
+# 可选：WASAPI 回环 / 麦克风音频采集（用于录制声音）
+# 装不到会自动降级为纯视频。可装到本地 vendor/ 目录：
+#   pip install --target vendor pyaudiowpatch
+pyaudiowpatch
